@@ -165,14 +165,21 @@ To train Meissonic, follow these steps:
 2. Download the [Meissonic](https://huggingface.co/MeissonFlow/Meissonic) base model from Hugging Face.
 
 3. Prepare your dataset:
-   - Use the sample dataset: [MeissonFlow/splash](https://huggingface.co/datasets/MeissonFlow/lemon/resolve/main/0000.parquet)
-   - Or prepare your own dataset and dataset class following the format in line 100 in [dataset_utils.py](./train/dataset_utils.py) and line 656-680 in [train_meissonic.py](./train/train_meissonic.py)
-   - Modify [train.sh](./train/train.sh) with your dataset path
+   - For a quick demo, download the official lemon parquet and point the helper script to a location with enough space:
+     ```bash
+     python train/download_sample_dataset.py --target /path/to/0000.parquet
+     # Linux/macOS
+     export MEISSONIC_SAMPLE_DATASET=/path/to/0000.parquet
+     # Windows Powershell
+     set MEISSONIC_SAMPLE_DATASET=/path/to/0000.parquet
+     ```
+   - Or prepare your own dataset and dataset class following the format in line 100 in [dataset_utils.py](./train/dataset_utils.py) and line 656-680 in [train_meissonic.py](./train/train_meissonic.py).
 
-4. Start training:
+4. Start training (fine-tuning from the published weights with a small subset by default):
    ```bash
    bash train/train.sh
    ```
+   On Windows use Git Bash, MSYS2, or WSL so the bash script runs without modifications (or port the commands to PowerShell).
 
 Note: For custom datasets, you'll likely need to implement your own dataset class.
 

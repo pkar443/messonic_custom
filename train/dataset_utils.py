@@ -23,6 +23,7 @@ import pyarrow.parquet as pq
 import random
 import bisect
 import pyarrow.fs as fs
+from datasets import load_dataset
 
 @torch.no_grad()
 def tokenize_prompt(tokenizer, prompt, text_encoder_architecture='open_clip'): # only support open_clip and CLIP
@@ -236,5 +237,55 @@ class HuggingFaceDataset(Dataset):
             rv["prompt_input_ids"] = [_tmp_[0][0],_tmp_[1][0]]
         else:
             rv["prompt_input_ids"] = tokenize_prompt(self.tokenizer, prompt, self.text_encoder_architecture)[0]
+
+        return rv
+
+class LemonParquetDataset(Dataset):
+    """Lightweight loader for the sample lemon parquet released with the repo.
+
+    It expects a local parquet file containing `caption` and `image` columns.
+    Pass `max_samples` to focus the training loop on a small subset when running
+    demo fine-tunes.
+    """
+
+    def __init__(self, parquet_path, tokenizer, size=512, text_encoder_architecture='open_clip', norm=False, max_samples=None):
+        if not os.path.exists(parquet_path):
+            raise FileNotFoundError(f'Parquet file not found: {parquet_path}')
+
+        self.parquet_path = parquet_path
+        self.tokenizer = tokenizer
+        self.size = size
+        self.text_encoder_architecture = text_encoder_architecture
+        self.norm = norm
+
+        dataset_dict = load_dataset('parquet', data_files={'train': parquet_path})
+        self.dataset = dataset_dict['train']
+
+        if max_samples is not None:
+            max_samples = max_samples if isinstance(max_samples, int) else int(max_samples)
+            max_samples = max(1, min(max_samples, len(self.dataset)))
+            self.dataset = self.dataset.select(range(max_samples))
+
+        self.length = len(self.dataset)
+
+    def __len__(self):
+        return self.length
+
+    def __getitem__(self, idx):
+        sample = self.dataset[int(idx)]
+        caption = sample.get('caption')
+        if caption is None:
+            raise KeyError('Expected `caption` column in sample parquet file.')
+
+        image_bytes = sample['image']['bytes']
+        instance_image = Image.open(io.BytesIO(image_bytes))
+
+        rv = process_image(instance_image, self.size, self.norm)
+
+        if isinstance(self.tokenizer, list):
+            prompt_ids = tokenize_prompt(self.tokenizer, caption, self.text_encoder_architecture)
+            rv['prompt_input_ids'] = [prompt_ids[0][0], prompt_ids[1][0]]
+        else:
+            rv['prompt_input_ids'] = tokenize_prompt(self.tokenizer, caption, self.text_encoder_architecture)[0]
 
         return rv

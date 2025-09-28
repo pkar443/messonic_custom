@@ -43,7 +43,7 @@ from src.pipeline import Pipeline
 from torchvision.utils import save_image,make_grid
 from datasets import load_dataset
 from train.trainer_utils import save_checkpoint
-from train.dataset_utils import MyParquetDataset, HuggingFaceDataset
+from train.dataset_utils import MyParquetDataset, HuggingFaceDataset, LemonParquetDataset
 from train.dataset_utils import tokenize_prompt, encode_prompt
 from src.transformer import Transformer2DModel
 
@@ -120,6 +120,13 @@ def parse_args():
         default=None,
         required=False,
         help="A folder containing the training data of instance images.",
+    )
+    parser.add_argument(
+        "--demo_max_samples",
+        type=int,
+        default=256,
+        required=False,
+        help="Limit the number of rows loaded from a local parquet when running the demo fine-tune.",
     )
     parser.add_argument(
         "--instance_data_image", type=str, default=None, required=False, help="A single training image"
@@ -669,6 +676,15 @@ def main(args):
             prompt_prefix=args.prompt_prefix,
             size=args.resolution,
             text_encoder_architecture=args.text_encoder_architecture
+        )
+    elif args.instance_dataset == 'LemonParquet':
+        dataset = LemonParquetDataset(
+            parquet_path=args.instance_data_dir,
+            tokenizer=tokenizer,
+            size=args.resolution,
+            text_encoder_architecture=args.text_encoder_architecture,
+            norm=False,
+            max_samples=args.demo_max_samples,
         )
     elif args.instance_dataset == "DATA_TYPE":
         raise NotImplementedError("DATA_TYPE is not yet supported")
